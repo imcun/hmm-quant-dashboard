@@ -229,3 +229,81 @@ class StockPredictor:
             "direction": direction,
             "confidence": f"{confidence:.1%}"
         }
+
+    def get_risk_metrics(self, current_state):
+        """
+        Calculate Parametric Value at Risk (VaR).
+        """
+        mu = self.state_means.get(current_state, 0.0)
+        sigma = self.state_stds.get(current_state, 0.01)
+
+        # Parametric VaR Formulas
+        var_95 = mu - (1.65 * sigma)
+        var_99 = mu - (2.33 * sigma)
+
+        # Risk Level Logic
+        if var_95 < -0.03:
+            risk_level = "High"
+        elif var_95 <= -0.01:
+             risk_level = "Medium" # -0.03 <= VaR_95 <= -0.01
+        else:
+             risk_level = "Low" # VaR_95 > -0.01
+
+        return {
+            "var_95": float(var_95),
+            "var_99": float(var_99),
+            "risk_level": risk_level
+        }
+
+def get_market_sentiment(ticker):
+    """
+    Fetch news and calculate sentiment polarity using TextBlob.
+    """
+    from textblob import TextBlob
+    
+    try:
+        logging_ticker = yf.Ticker(ticker)
+        news_list = logging_ticker.news
+        
+        if not news_list:
+            return {
+                "score": 0.0,
+                "status": "Neutral",
+                "news_headlines": []
+            }
+            
+        total_polarity = 0.0
+        count = 0
+        headlines = []
+        
+        for item in news_list:
+            title = item.get('title', '')
+            if title:
+                blob = TextBlob(title)
+                total_polarity += blob.sentiment.polarity
+                count += 1
+                headlines.append(title)
+                
+        # Average Polarity
+        avg_score = total_polarity / count if count > 0 else 0.0
+        
+        # Determine Status
+        if avg_score > 0.05:
+            status = "Positive"
+        elif avg_score < -0.05:
+            status = "Negative"
+        else:
+            status = "Neutral"
+            
+        return {
+            "score": float(avg_score),
+            "status": status,
+            "news_headlines": headlines[:3] # Return top 3
+        }
+    except Exception as e:
+        print(f"Error fetching sentiment: {e}")
+        return {
+            "score": 0.0,
+            "status": "Neutral",
+            "news_headlines": []
+        }

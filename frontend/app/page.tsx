@@ -45,6 +45,18 @@ type ForecastCone = {
   mean_path: number[];
 };
 
+type RiskMetrics = {
+  var_95: number;
+  var_99: number;
+  risk_level: string;
+};
+
+type SentimentModel = {
+  score: number;
+  status: string;
+  news_headlines: string[];
+};
+
 type PredictionResponse = {
   ticker: string;
   timeframe: string;
@@ -55,6 +67,8 @@ type PredictionResponse = {
   forecast: ForecastData;
   rsi: number;
   market_entropy: number;
+  risk_metrics: RiskMetrics;
+  sentiment_analysis: SentimentModel;
   forecast_cone: ForecastCone;
   history: HistoryItem[];
 };
@@ -262,6 +276,62 @@ export default function Home() {
                 </span>
                 <div className={`mt-2 text-[10px] px-2 py-0.5 rounded border ${data.market_entropy > 0.8 ? "border-red-500 text-red-400" : "border-blue-500 text-blue-400"}`}>
                   {data.market_entropy > 0.8 ? "HIGH UNCERTAINTY" : "STABLE"}
+                </div>
+              </div>
+
+              {/* 3c. Market Sentiment (News) Card */}
+              <div className="p-6 rounded-2xl border border-gray-700 bg-gray-800 flex flex-col items-center justify-center text-center shadow-lg col-span-1 md:col-span-2 lg:col-span-1">
+                <h3 className="text-sm text-gray-400 uppercase tracking-widest mb-2 font-semibold">Market Sentiment (News)</h3>
+
+                {/* Gauge / Progress */}
+                <div className="w-full bg-gray-700 h-3 rounded-full overflow-hidden mb-2 relative">
+                  <div
+                    className={`h-full ${data.sentiment_analysis.status === "Positive" ? "bg-green-500" : data.sentiment_analysis.status === "Negative" ? "bg-red-500" : "bg-blue-400"}`}
+                    style={{ width: `${Math.max(0, Math.min(100, (data.sentiment_analysis.score + 1) / 2 * 100))}%`, transition: "width 1s ease-in-out" }}
+                  ></div>
+                  {/* Center Marker */}
+                  <div className="absolute top-0 bottom-0 left-1/2 w-0.5 bg-white/20"></div>
+                </div>
+
+                <div className="flex justify-between w-full text-[10px] text-gray-500 mb-2">
+                  <span>Neg (-1)</span>
+                  <span>{data.sentiment_analysis.score.toFixed(2)}</span>
+                  <span>Pos (+1)</span>
+                </div>
+
+                <div className={`text-lg font-bold ${data.sentiment_analysis.status === "Positive" ? "text-green-400" : data.sentiment_analysis.status === "Negative" ? "text-red-400" : "text-blue-400"}`}>
+                  {data.sentiment_analysis.status}
+                </div>
+
+                {/* Headlines Teaser */}
+                <div className="mt-3 w-full text-left space-y-1">
+                  {data.sentiment_analysis.news_headlines.length > 0 ? (
+                    data.sentiment_analysis.news_headlines.slice(0, 2).map((title, idx) => (
+                      <p key={idx} className="text-[10px] text-gray-400 truncate border-l-2 border-gray-600 pl-2">
+                        {title}
+                      </p>
+                    ))
+                  ) : (
+                    <p className="text-[10px] text-gray-500 italic text-center">No recent news found.</p>
+                  )}
+                </div>
+              </div>
+
+              {/* 3b. Risk Analysis (VaR) Card */}
+              <div className="p-6 rounded-2xl border border-gray-700 bg-gray-800 flex flex-col items-center justify-center text-center shadow-lg relative overflow-hidden">
+                <h3 className="text-sm text-gray-400 uppercase tracking-widest mb-2 font-semibold">Risk Analysis (VaR)</h3>
+                <span className={`text-3xl font-bold ${data.risk_metrics.var_95 < -0.03 ? "text-red-400" :
+                  data.risk_metrics.var_95 <= -0.01 ? "text-yellow-400" : "text-green-400"
+                  }`}>
+                  {(data.risk_metrics.var_95 * 100).toFixed(2)}%
+                </span>
+                <span className="text-xs text-gray-500 mt-2">
+                  Max potential loss (95% conf.)
+                </span>
+                <div className={`mt-2 text-[10px] px-2 py-0.5 rounded border ${data.risk_metrics.risk_level === "High" ? "border-red-500 text-red-400" :
+                  data.risk_metrics.risk_level === "Medium" ? "border-yellow-500 text-yellow-400" : "border-green-500 text-green-400"
+                  }`}>
+                  {data.risk_metrics.risk_level.toUpperCase()} RISK
                 </div>
               </div>
 

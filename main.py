@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from stock_lib import get_stock_data, StockPredictor
+from stock_lib import get_stock_data, StockPredictor, get_market_sentiment
 import numpy as np
 from typing import List, Dict, Any
 
@@ -37,6 +37,16 @@ class ForecastModel(BaseModel):
     direction: str
     confidence: str
 
+class RiskMetrics(BaseModel):
+    var_95: float
+    var_99: float
+    risk_level: str
+
+class SentimentModel(BaseModel):
+    score: float
+    status: str
+    news_headlines: List[str]
+
 class ForecastCone(BaseModel):
     upper_bound: List[float]
     lower_bound: List[float]
@@ -50,6 +60,8 @@ class StockResponse(BaseModel):
     description: str
     state_desc: str
     forecast: ForecastModel
+    risk_metrics: RiskMetrics
+    sentiment_analysis: SentimentModel
     rsi: float
     market_entropy: float
     forecast_cone: ForecastCone
@@ -111,8 +123,12 @@ async def predict_stock_state(request: StockRequest):
         # 6. Quant Features: Entropy & GBM
         entropy = predictor.get_market_entropy(discrete_seq)
         cone_data = predictor.simulate_future_paths(last_price, current_state)
+        risk_data = predictor.get_risk_metrics(current_state)
 
-        # 7. Prepare History (Last 30 days)
+        # 7. Sentiment Analysis
+        sentiment_data = get_market_sentiment(ticker)
+
+        # 8. Prepare History (Last 30 days)
         history = []
         # Ensure we don't take more than available
         days_to_take = min(30, len(df_aligned))
@@ -135,6 +151,8 @@ async def predict_stock_state(request: StockRequest):
             description=desc,
             state_desc=desc,
             forecast=ForecastModel(**forecast_data),
+            risk_metrics=RiskMetrics(**risk_data),
+            sentiment_analysis=SentimentModel(**sentiment_data),
             rsi=last_rsi,
             market_entropy=entropy,
             forecast_cone=ForecastCone(**cone_data),
